@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Professional compound return calculator with goal-seek, light/dark mode, inflation-adjusted real returns, and CAD/USD toggle." />
+<title>Compound Return · Projection Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  /* ── Dark (default) ───────────────────────────────────── */
+  :root {
+    --bg: #0b0d10;
+    --bg-elev: #11141a;
+    --bg-card: #151921;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --ink: #e8e6df;
+    --ink-muted: #8b8a84;
+    --ink-dim: #5a5955;
+    --accent: #c9a46b;
+    --accent-ink: #1a1308;
+    --accent-soft: rgba(201, 164, 107, 0.12);
+    --pos: #4ea884;
+    --capital: #6b6a64;
+    --grid: rgba(255, 255, 255, 0.04);
+    --axis: rgba(255, 255, 255, 0.1);
+    --glow-soft: rgba(201, 164, 107, 0.06);
+
+    --serif: 'Fraunces', ui-serif, Georgia, serif;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* ── Light ──────────────────────────────────────────────── */
+  html[data-theme="light"] {
+    --bg: #f5f2e9;
+    --bg-elev: #fefdf8;
+    --bg-card: #f0ece0;
+    --line: rgba(0, 0, 0, 0.09);
+    --line-strong: rgba(0, 0, 0, 0.18);
+    --ink: #1a1612;
+    --ink-muted: #5a5650;
+    --ink-dim: #8e8a82;
+    --accent: #8b6a2e;
+    --accent-ink: #fefdf8;
+    --accent-soft: rgba(139, 106, 46, 0.1);
+    --pos: #2d7a56;
+    --capital: #8e8a82;
+    --grid: rgba(0, 0, 0, 0.05);
+    --axis: rgba(0, 0, 0, 0.15);
+    --glow-soft: rgba(139, 106, 46, 0.04);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "ss01", "cv11";
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  body {
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, var(--glow-soft), transparent 60%);
+  }
+
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 40px 80px;
+  }
+
+  .masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 36px;
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 14px; }
+  .brand-mark {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 4px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    opacity: 0.85;
+  }
+  .brand-title {
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    font-variation-settings: "opsz" 40;
+  }
+  .brand-title em {
+    font-style: italic;
+    color: var(--accent);
+    font-weight: 400;
+  }
+  .meta {
+    display: flex;
+    gap: 28px;
+    align-items: flex-end;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+  .meta span strong {
+    color: var(--ink-muted);
+    font-weight: 500;
+    display: block;
+    margin-top: 2px;
+    letter-spacing: 0.1em;
+  }
+
+  /* Theme toggle */
+  .theme-btn {
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    color: var(--ink-muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .theme-btn:hover { color: var(--ink); border-color: var(--accent); }
+  .theme-btn svg { width: 12px; height: 12px; }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 12px;
+  }
+  .mode-tabs {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--bg-elev);
+  }
+  .mode-tabs button {
+    background: transparent;
+    color: var(--ink-dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .mode-tabs button.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 500;
+  }
+  .mode-tabs button:not(.active):hover { color: var(--ink); }
+
+  .ccy-toggle {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--bg-elev);
+  }
+  .ccy-toggle button {
+    background: transparent;
+    color: var(--ink-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    padding: 7px 14px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .ccy-toggle button.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 500;
+  }
+  .ccy-toggle button:not(.active):hover { color: var(--ink); }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 24px 22px;
+  }
+  .panel-header {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .panel-header .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--pos);
+    box-shadow: 0 0 8px var(--pos);
+  }
+
+  .field { margin-bottom: 20px; position: relative; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field.solved {
+    padding: 14px 14px 14px 18px;
+    margin: -1px -14px 20px -18px;
+    background: var(--accent-soft);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 4px 4px 0;
+  }
+  .field.solved .field-label {
+    color: var(--accent);
+  }
+
+  .solve-indicator {
+    position: absolute;
+    top: 3px;
+    right: 0;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 7px;
+    border-radius: 2px;
+    text-transform: uppercase;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .field.solved .solve-indicator { opacity: 1; }
+
+  .field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+  .field-label {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+
+  .num-input-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .num-prefix {
+    position: absolute;
+    left: 9px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-dim);
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .num-suffix {
+    position: absolute;
+    right: 9px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-dim);
+    pointer-events: none;
+  }
+  input[type="text"].num {
+    width: 140px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 10px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.3s;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  input[type="text"].num.has-prefix { padding-left: 30px; }
+  input[type="text"].num.has-suffix { padding-right: 26px; }
+  input[type="text"].num:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  input[type="text"].num:disabled {
+    opacity: 0.9;
+    cursor: not-allowed;
+    background: transparent;
+    color: var(--accent);
+    border-color: transparent;
+    font-weight: 500;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--line-strong);
+    border-radius: 2px;
+    outline: none;
+    margin-top: 4px;
+  }
+  input[type="range"]:disabled {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 2px solid var(--bg-elev);
+    cursor: pointer;
+    box-shadow: 0 0 0 1px var(--accent);
+    transition: transform 0.12s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 2px solid var(--bg-elev);
+    cursor: pointer;
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  input[type="range"]:focus { outline: none; }
+  input[type="range"]:focus::-webkit-slider-thumb {
+    box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft);
+  }
+
+  .btn-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 3px;
+  }
+  .btn-group button {
+    background: transparent;
+    border: none;
+    color: var(--ink-muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 7px 4px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .btn-group button:hover { color: var(--ink); }
+  .btn-group button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--line);
+    margin: 22px 0;
+  }
+
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .switch {
+    position: relative;
+    width: 32px; height: 18px;
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 12px; height: 12px;
+    background: var(--ink-dim);
+    border-radius: 50%;
+    transition: all 0.2s;
+  }
+  .switch.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .switch.on::after {
+    left: 16px;
+    background: var(--accent);
+  }
+
+  .solve-section {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 14px;
+    margin-bottom: 20px;
+  }
+  .solve-section .field-label {
+    margin-bottom: 8px;
+    display: block;
+  }
+  .solve-section p {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-dim);
+    margin-top: 8px;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+  }
+
+  .results { display: flex; flex-direction: column; gap: 24px; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .metric {
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 18px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 2px; height: 28px;
+    background: var(--accent);
+  }
+  .metric.muted::before { background: var(--capital); }
+  .metric.pos::before { background: var(--pos); }
+  .metric.highlight {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, var(--accent-soft), transparent 70%), var(--bg-elev);
+  }
+  .metric.highlight::before { background: var(--accent); }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin-bottom: 6px;
+  }
+  .metric-value {
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    font-variation-settings: "opsz" 40;
+  }
+  .metric-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-muted);
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+  }
+  .metric.pos .metric-value { color: var(--pos); }
+  .metric.highlight .metric-value { color: var(--accent); }
+
+  .chart-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 22px 24px 20px;
+  }
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chart-title {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+  }
+  .legend {
+    display: flex;
+    gap: 18px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+  .legend-item { display: flex; align-items: center; gap: 7px; }
+  .legend-swatch { width: 12px; height: 3px; border-radius: 1px; }
+
+  .chart-wrap { position: relative; width: 100%; height: 320px; }
+
+  .footnotes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-muted);
+    letter-spacing: 0.04em;
+  }
+  .foot { padding: 0 12px; }
+  .foot:first-child { padding-left: 0; }
+  .foot:not(:last-child) { border-right: 1px solid var(--line); }
+  .foot-label {
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 9px;
+    margin-bottom: 4px;
+  }
+  .foot-val { color: var(--ink); font-weight: 500; }
+
+  .disclaimer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-dim);
+    letter-spacing: 0.04em;
+    line-height: 1.7;
+    max-width: 720px;
+  }
+  .disclaimer strong { color: var(--ink-muted); font-weight: 500; }
+
+  @media (max-width: 980px) {
+    .page { padding: 20px 18px 60px; }
+    .workspace { grid-template-columns: 1fr; gap: 20px; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .masthead { flex-direction: column; align-items: flex-start; gap: 14px; }
+    .meta { gap: 18px; }
+    .brand-title { font-size: 22px; }
+    input[type="text"].num { width: 130px; }
+  }
+
+  @media (max-width: 520px) {
+    .top-bar { flex-wrap: wrap; }
+    .footnotes { grid-template-columns: 1fr; }
+    .foot { border-right: none !important; border-bottom: 1px solid var(--line); padding: 8px 0; }
+    .foot:last-child { border-bottom: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark">Proj · 01</span>
+      <h1 class="brand-title">Compound Return <em>Terminal</em></h1>
+    </div>
+    <div class="meta">
+      <span>Build<strong id="buildDate">—</strong></span>
+      <span>Mode<strong>Real-time</strong></span>
+      <button class="theme-btn" id="themeBtn" aria-label="Toggle theme">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <span id="themeLabel">Light</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="top-bar">
+    <div class="mode-tabs" role="tablist" aria-label="Calculation mode">
+      <button class="mode-btn active" data-mode="forward">Project forward</button>
+      <button class="mode-btn" data-mode="solve">Solve for goal</button>
+    </div>
+    <div class="ccy-toggle" role="tablist" aria-label="Currency">
+      <button class="ccy-btn active" data-ccy="USD">USD $</button>
+      <button class="ccy-btn" data-ccy="CAD">CAD $</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+
+    <aside class="panel" aria-label="Calculator inputs">
+      <div class="panel-header">
+        <span id="panelTitle">Parameters</span>
+        <span class="dot"></span>
+      </div>
+
+      <!-- Solve-for variable selector (only visible in solve mode) -->
+      <div class="solve-section" id="solveSection" style="display:none;">
+        <span class="field-label">Solve for</span>
+        <div class="btn-group" id="solveGroup">
+          <button data-solve="rate" class="active">Return</button>
+          <button data-solve="years">Horizon</button>
+          <button data-solve="contrib">Contribution</button>
+          <button data-solve="principal">Principal</button>
+        </div>
+        <p>Enter your target below, and the selected variable will be solved backward.</p>
+      </div>
+
+      <!-- Target final value (only in solve mode) -->
+      <div class="field" id="targetField" style="display:none;">
+        <div class="field-row">
+          <label class="field-label" for="targetNum">Target value</label>
+          <div class="num-input-wrap">
+            <span class="num-prefix" id="targetPrefix">$</span>
+            <input id="targetNum" type="text" inputmode="decimal" class="num has-prefix" value="100000" aria-label="Target final value" />
+          </div>
+        </div>
+        <input id="target" type="range" min="0" max="5000000" step="1000" value="100000" aria-label="Target final value slider" />
+      </div>
+
+      <div class="field" id="fieldPrincipal">
+        <span class="solve-indicator">Solving</span>
+        <div class="field-row">
+          <label class="field-label" for="principalNum">Initial capital</label>
+          <div class="num-input-wrap">
+            <span class="num-prefix" id="principalPrefix">$</span>
+            <input id="principalNum" type="text" inputmode="decimal" class="num has-prefix" value="0" aria-label="Initial capital amount" />
+          </div>
+        </div>
+        <input id="principal" type="range" min="0" max="500000" step="500" value="0" aria-label="Initial capital slider" />
+      </div>
+
+      <div class="field" id="fieldContrib">
+        <span class="solve-indicator">Solving</span>
+        <div class="field-row">
+          <label class="field-label" for="contribNum">Annual contribution</label>
+          <div class="num-input-wrap">
+            <span class="num-prefix" id="contribPrefix">$</span>
+            <input id="contribNum" type="text" inputmode="decimal" class="num has-prefix" value="0" aria-label="Annual contribution amount" />
+          </div>
+        </div>
+        <input id="contrib" type="range" min="0" max="100000" step="250" value="0" aria-label="Annual contribution slider" />
+      </div>
+
+      <div class="field" id="fieldRate">
+        <span class="solve-indicator">Solving</span>
+        <div class="field-row">
+          <label class="field-label" for="rateNum">Expected return</label>
+          <div class="num-input-wrap">
+            <input id="rateNum" type="text" inputmode="decimal" class="num has-suffix" value="0" aria-label="Expected annual return" />
+            <span class="num-suffix">%</span>
+          </div>
+        </div>
+        <input id="rate" type="range" min="0" max="30" step="0.1" value="0" aria-label="Expected return slider" />
+      </div>
+
+      <div class="field" id="fieldYears">
+        <span class="solve-indicator">Solving</span>
+        <div class="field-row">
+          <label class="field-label" for="yearsNum">Horizon</label>
+          <div class="num-input-wrap">
+            <input id="yearsNum" type="text" inputmode="decimal" class="num has-suffix" value="0" aria-label="Time horizon in years" />
+            <span class="num-suffix">yr</span>
+          </div>
+        </div>
+        <input id="years" type="range" min="0" max="50" step="1" value="0" aria-label="Time horizon slider" />
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <div class="field-row">
+          <span class="field-label">Compounding</span>
+        </div>
+        <div class="btn-group" id="compGroup">
+          <button data-comp="1">Annual</button>
+          <button data-comp="4">Quart</button>
+          <button data-comp="12" class="active">Monthly</button>
+          <button data-comp="365">Daily</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="toggle-row" id="inflationToggle" role="button" tabindex="0" aria-pressed="false">
+          <span class="field-label">Inflation-adjusted</span>
+          <span class="switch" id="inflSwitch"></span>
+        </div>
+        <div id="inflationRow" style="margin-top:12px; display:none;">
+          <div class="field-row">
+            <span class="field-label" style="text-transform:none; letter-spacing:0.04em;">Inflation rate</span>
+            <div class="num-input-wrap">
+              <input id="inflNum" type="text" inputmode="decimal" class="num has-suffix" value="2.5" aria-label="Inflation rate" />
+              <span class="num-suffix">%</span>
+            </div>
+          </div>
+          <input id="infl" type="range" min="0" max="10" step="0.1" value="2.5" aria-label="Inflation rate slider" />
+        </div>
+      </div>
+    </aside>
+
+    <section class="results">
+
+      <div class="metrics">
+        <div class="metric" id="metricFinal">
+          <div class="metric-label">Final value</div>
+          <div class="metric-value" id="finalOut">$0</div>
+          <div class="metric-sub" id="finalSub">nominal</div>
+        </div>
+        <div class="metric muted">
+          <div class="metric-label">Capital invested</div>
+          <div class="metric-value" id="contribTotalOut">$0</div>
+          <div class="metric-sub" id="contribSub">initial + contributions</div>
+        </div>
+        <div class="metric pos">
+          <div class="metric-label">Compound interest</div>
+          <div class="metric-value" id="interestOut">$0</div>
+          <div class="metric-sub" id="interestSub">× 0.00 on capital</div>
+        </div>
+        <div class="metric" id="metricCagr">
+          <div class="metric-label">CAGR realized</div>
+          <div class="metric-value" id="cagrOut">0.00%</div>
+          <div class="metric-sub" id="cagrSub">annualized</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title" id="chartTitle">Portfolio trajectory</div>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-swatch" id="swatchCapital" style="background:#6b6a64"></span>Capital</span>
+            <span class="legend-item"><span class="legend-swatch" id="swatchTotal" style="background:#4ea884"></span>Compounded total</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="growthChart" role="img" aria-label="Stacked area chart showing capital contributions and compounded portfolio value over the selected horizon"></canvas>
+        </div>
+        <div class="footnotes">
+          <div class="foot">
+            <div class="foot-label">Doubling point</div>
+            <div class="foot-val" id="doubleOut">—</div>
+          </div>
+          <div class="foot">
+            <div class="foot-label">Rule of 72</div>
+            <div class="foot-val" id="rule72Out">—</div>
+          </div>
+          <div class="foot">
+            <div class="foot-label">Yield on cost</div>
+            <div class="foot-val" id="yocOut">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <strong>Not financial advice.</strong> Projections assume constant rate of return and continuous contributions. Real markets exhibit sequence-of-returns risk and volatility drag. Inflation adjustment applies a constant deflator; real-world CPI varies year-to-year.
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const state = {
+    principal: 0,
+    contrib: 0,
+    rate: 0,
+    years: 0,
+    compounding: 12,
+    currency: 'USD',
+    inflation: false,
+    inflRate: 2.5,
+    mode: 'forward',          // 'forward' | 'solve'
+    solveFor: 'rate',          // 'rate' | 'years' | 'contrib' | 'principal'
+    target: 100000,
+    theme: 'dark',
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  const ccySymbol = () => state.currency === 'USD' ? 'US$' : 'C$';
+
+  const fmt = (v) => {
+    if (!isFinite(v)) return '—';
+    const sym = ccySymbol();
+    const sign = v < 0 ? '-' : '';
+    const abs = Math.abs(v);
+    if (abs >= 1e9) return sign + sym + (abs / 1e9).toFixed(2) + 'B';
+    if (abs >= 1e6) return sign + sym + (abs / 1e6).toFixed(2) + 'M';
+    return sign + sym + Math.round(abs).toLocaleString();
+  };
+
+  const fmtFull = (v) => {
+    if (!isFinite(v)) return '—';
+    const sym = ccySymbol();
+    const sign = v < 0 ? '-' : '';
+    return sign + sym + Math.round(Math.abs(v)).toLocaleString();
+  };
+
+  const fmtPct = (v, d = 2) => isFinite(v) ? v.toFixed(d) + '%' : '—';
+
+  const parseNum = (str) => {
+    if (typeof str !== 'string') str = String(str);
+    const cleaned = str.replace(/[^0-9.\-]/g, '');
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? 0 : n;
+  };
+
+  const fmtInput = (v, decimals = 0) => {
+    if (!isFinite(v)) return '—';
+    if (decimals > 0) {
+      const rounded = Math.round(v * Math.pow(10, decimals)) / Math.pow(10, decimals);
+      return rounded.toLocaleString('en-US', { maximumFractionDigits: decimals });
+    }
+    return Math.round(v).toLocaleString('en-US');
+  };
+
+  // ── Core FV math ──────────────────────────────────────
+  // Given P, C (annual), r (decimal), Y (years), n (periods/yr):
+  // balance grows each period: bal = bal*(1+r/n) + C/n
+  function futureValue(P, C, r, Y, n) {
+    if (Y <= 0) return P;
+    if (r === 0) return P + C * Y;
+    const i = r / n;
+    const periods = Y * n;
+    const fvP = P * Math.pow(1 + i, periods);
+    const fvC = (C / n) * ((Math.pow(1 + i, periods) - 1) / i);
+    return fvP + fvC;
+  }
+
+  // ── Solvers ───────────────────────────────────────────
+
+  // Solve for required return using bisection (0% to 100%)
+  function solveRate(P, C, Y, target, n) {
+    if (Y <= 0) return NaN;
+    const minFV = P + C * Y; // at 0% return
+    if (target <= P) return 0; // already at or above target
+    if (target < minFV) return 0; // reachable with no interest
+
+    let lo = 0, hi = 1.0; // 0% to 100%
+    const maxFV = futureValue(P, C, hi, Y, n);
+    if (target > maxFV) return NaN; // unreachable even at 100%
+
+    for (let iter = 0; iter < 80; iter++) {
+      const mid = (lo + hi) / 2;
+      const fv = futureValue(P, C, mid, Y, n);
+      if (Math.abs(fv - target) < 0.01) return mid * 100;
+      if (fv < target) lo = mid;
+      else hi = mid;
+    }
+    return ((lo + hi) / 2) * 100;
+  }
+
+  // Solve for years (supports fractional years via continuous interpolation)
+  function solveYears(P, C, r, target, n) {
+    if (target <= P) return 0;
+    if (r === 0 && C === 0) return NaN;
+    if (r === 0) return (target - P) / C;
+
+    let lo = 0, hi = 100;
+    const maxFV = futureValue(P, C, r, hi, n);
+    if (target > maxFV) return NaN;
+
+    for (let iter = 0; iter < 80; iter++) {
+      const mid = (lo + hi) / 2;
+      const fv = futureValue(P, C, r, mid, n);
+      if (Math.abs(fv - target) < 0.01) return mid;
+      if (fv < target) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  // Solve for annual contribution (closed-form)
+  function solveContrib(P, r, Y, target, n) {
+    if (Y <= 0) return NaN;
+    const fvP = futureValue(P, 0, r, Y, n);
+    if (target <= fvP) return 0;
+
+    if (r === 0) return (target - P) / Y;
+    const i = r / n;
+    const periods = Y * n;
+    // needed C: (C/n) * [((1+i)^periods - 1)/i] = target - fvP
+    const annuityFactor = (Math.pow(1 + i, periods) - 1) / i;
+    return (target - fvP) * n / annuityFactor;
+  }
+
+  // Solve for initial principal (closed-form)
+  function solvePrincipal(C, r, Y, target, n) {
+    if (Y <= 0) return target;
+    const fvC = futureValue(0, C, r, Y, n);
+    if (r === 0) return target - fvC;
+    const periods = Y * n;
+    const growthFactor = Math.pow(1 + r / n, periods);
+    const p = (target - fvC) / growthFactor;
+    return Math.max(0, p);
+  }
+
+  // ── Projection (for chart + metrics) ──────────────────
+  function project() {
+    const { principal: P, contrib: C, rate: r, years: Y, compounding: n } = state;
+    const rDec = r / 100;
+
+    const labels = ['0'];
+    const capital = [P];
+    const total = [P];
+
+    let bal = P;
+    let invested = P;
+    const perPeriod = n > 0 ? C / n : 0;
+    const Yint = Math.ceil(Y);
+    const Yfrac = Y - Math.floor(Y);
+
+    for (let y = 1; y <= Yint; y++) {
+      const periodsThisYear = (y === Yint && Yfrac > 0) ? Math.round(Yfrac * n) : n;
+      for (let p = 0; p < periodsThisYear; p++) {
+        bal = bal * (1 + rDec / n) + perPeriod;
+      }
+      const yearsCompleted = (y === Yint && Yfrac > 0) ? Y : y;
+      invested = P + C * yearsCompleted;
+      labels.push((y === Yint && Yfrac > 0) ? Y.toFixed(1) : String(y));
+      capital.push(invested);
+      total.push(bal);
+    }
+
+    let realTotal = total.slice();
+    let realCapital = capital.slice();
+    if (state.inflation && state.inflRate > 0) {
+      const iDec = state.inflRate / 100;
+      realTotal = total.map((v, idx) => {
+        const t = parseFloat(labels[idx]);
+        return v / Math.pow(1 + iDec, t);
+      });
+      realCapital = capital.map((v, idx) => {
+        const t = parseFloat(labels[idx]);
+        return v / Math.pow(1 + iDec, t);
+      });
+    }
+
+    const displayTotal = state.inflation ? realTotal : total;
+    const displayCapital = state.inflation ? realCapital : capital;
+
+    return {
+      labels,
+      capital: displayCapital,
+      total: displayTotal,
+      nominalTotal: total,
+      finalNominal: total[total.length - 1],
+      finalDisplay: displayTotal[displayTotal.length - 1],
+      invested: P + C * Y,
+    };
+  }
+
+  function findDouble(series, base) {
+    if (base <= 0) return null;
+    for (let i = 1; i < series.length; i++) {
+      if (series[i] >= base * 2) return i;
+    }
+    return null;
+  }
+
+  // ── Chart ─────────────────────────────────────────────
+  let chart = null;
+
+  const themeColors = () => {
+    if (state.theme === 'light') {
+      return {
+        capital: '#8e8a82',
+        capitalFill: 'rgba(142, 138, 130, 0.22)',
+        pos: '#2d7a56',
+        posFill: 'rgba(45, 122, 86, 0.18)',
+        grid: 'rgba(0,0,0,0.05)',
+        axis: 'rgba(0,0,0,0.15)',
+        tooltipBg: '#fefdf8',
+        tooltipTitle: '#8b6a2e',
+        tooltipBody: '#1a1612',
+        tooltipBorder: 'rgba(139, 106, 46, 0.3)',
+        tickColor: '#8e8a82',
+      };
+    }
+    return {
+      capital: '#6b6a64',
+      capitalFill: 'rgba(107, 106, 100, 0.28)',
+      pos: '#4ea884',
+      posFill: 'rgba(78, 168, 132, 0.18)',
+      grid: 'rgba(255,255,255,0.04)',
+      axis: 'rgba(255,255,255,0.1)',
+      tooltipBg: '#11141a',
+      tooltipTitle: '#c9a46b',
+      tooltipBody: '#e8e6df',
+      tooltipBorder: 'rgba(201, 164, 107, 0.3)',
+      tickColor: '#5a5955',
+    };
+  };
+
+  function initChart() {
+    const ctx = $('growthChart').getContext('2d');
+    const c = themeColors();
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Capital',
+            data: [],
+            borderColor: c.capital,
+            backgroundColor: c.capitalFill,
+            borderWidth: 1,
+            fill: 'origin',
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHoverBackgroundColor: c.capital,
+            pointHoverBorderColor: state.theme === 'light' ? '#fefdf8' : '#11141a',
+            pointHoverBorderWidth: 2,
+            tension: 0.2,
+          },
+          {
+            label: 'Total value',
+            data: [],
+            borderColor: c.pos,
+            backgroundColor: c.posFill,
+            borderWidth: 1.5,
+            fill: '-1',
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            pointHoverBackgroundColor: c.pos,
+            pointHoverBorderColor: state.theme === 'light' ? '#fefdf8' : '#11141a',
+            pointHoverBorderWidth: 2,
+            tension: 0.2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipTitle,
+            bodyColor: c.tooltipBody,
+            borderColor: c.tooltipBorder,
+            borderWidth: 1,
+            padding: 12,
+            cornerRadius: 3,
+            titleFont: { family: 'JetBrains Mono, monospace', size: 10, weight: '500' },
+            bodyFont: { family: 'JetBrains Mono, monospace', size: 11 },
+            titleSpacing: 4,
+            bodySpacing: 6,
+            displayColors: true,
+            boxWidth: 8,
+            boxHeight: 8,
+            callbacks: {
+              title: (items) => 'Year ' + items[0].label,
+              label: (item) => '  ' + item.dataset.label + '  ' + fmtFull(item.parsed.y),
+              afterBody: (items) => {
+                if (items.length < 2) return '';
+                const cap = items[0].parsed.y;
+                const tot = items[1].parsed.y;
+                return '\n  Interest  ' + fmtFull(tot - cap);
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            border: { color: c.axis },
+            ticks: {
+              color: c.tickColor,
+              font: { family: 'JetBrains Mono, monospace', size: 10 },
+              maxTicksLimit: 10,
+              maxRotation: 0,
+            },
+          },
+          y: {
+            grid: { color: c.grid, drawBorder: false },
+            border: { display: false },
+            ticks: {
+              color: c.tickColor,
+              font: { family: 'JetBrains Mono, monospace', size: 10 },
+              callback: (v) => {
+                const sym = state.currency === 'USD' ? '$' : 'C$';
+                if (v >= 1e6) return sym + (v / 1e6).toFixed(1) + 'M';
+                if (v >= 1e3) return sym + (v / 1e3).toFixed(0) + 'k';
+                return sym + Math.round(v);
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  function applyChartTheme() {
+    if (!chart) return;
+    const c = themeColors();
+    chart.data.datasets[0].borderColor = c.capital;
+    chart.data.datasets[0].backgroundColor = c.capitalFill;
+    chart.data.datasets[0].pointHoverBackgroundColor = c.capital;
+    chart.data.datasets[0].pointHoverBorderColor = state.theme === 'light' ? '#fefdf8' : '#11141a';
+    chart.data.datasets[1].borderColor = c.pos;
+    chart.data.datasets[1].backgroundColor = c.posFill;
+    chart.data.datasets[1].pointHoverBackgroundColor = c.pos;
+    chart.data.datasets[1].pointHoverBorderColor = state.theme === 'light' ? '#fefdf8' : '#11141a';
+    chart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+    chart.options.plugins.tooltip.titleColor = c.tooltipTitle;
+    chart.options.plugins.tooltip.bodyColor = c.tooltipBody;
+    chart.options.plugins.tooltip.borderColor = c.tooltipBorder;
+    chart.options.scales.x.border.color = c.axis;
+    chart.options.scales.x.ticks.color = c.tickColor;
+    chart.options.scales.y.grid.color = c.grid;
+    chart.options.scales.y.ticks.color = c.tickColor;
+    $('swatchCapital').style.background = c.capital;
+    $('swatchTotal').style.background = c.pos;
+    chart.update('none');
+  }
+
+  // ── Apply solved value before render ──────────────────
+  function applySolve() {
+    if (state.mode !== 'solve') return;
+    const { principal: P, contrib: C, rate: r, years: Y, target: T, compounding: n } = state;
+    const rDec = r / 100;
+    let solved = null;
+
+    try {
+      if (state.solveFor === 'rate') {
+        solved = solveRate(P, C, Y, T, n);
+        if (isFinite(solved)) {
+          state.rate = solved;
+          $('rateNum').value = fmtInput(solved, 2);
+          const rangeMax = parseFloat($('rate').max);
+          $('rate').value = Math.min(solved, rangeMax);
+        } else {
+          $('rateNum').value = '—';
+        }
+      } else if (state.solveFor === 'years') {
+        solved = solveYears(P, C, rDec, T, n);
+        if (isFinite(solved)) {
+          state.years = solved;
+          $('yearsNum').value = fmtInput(solved, 1);
+          const rangeMax = parseFloat($('years').max);
+          $('years').value = Math.min(solved, rangeMax);
+        } else {
+          $('yearsNum').value = '—';
+        }
+      } else if (state.solveFor === 'contrib') {
+        solved = solveContrib(P, rDec, Y, T, n);
+        if (isFinite(solved)) {
+          state.contrib = Math.max(0, solved);
+          $('contribNum').value = fmtInput(state.contrib, 0);
+          const rangeMax = parseFloat($('contrib').max);
+          $('contrib').value = Math.min(state.contrib, rangeMax);
+        } else {
+          $('contribNum').value = '—';
+        }
+      } else if (state.solveFor === 'principal') {
+        solved = solvePrincipal(C, rDec, Y, T, n);
+        if (isFinite(solved)) {
+          state.principal = Math.max(0, solved);
+          $('principalNum').value = fmtInput(state.principal, 0);
+          const rangeMax = parseFloat($('principal').max);
+          $('principal').value = Math.min(state.principal, rangeMax);
+        } else {
+          $('principalNum').value = '—';
+        }
+      }
+    } catch (e) {
+      console.warn('Solve failed:', e);
+    }
+  }
+
+  // ── Main render ───────────────────────────────────────
+  function render() {
+    applySolve();
+
+    const proj = project();
+
+    $('finalOut').textContent = fmt(proj.finalDisplay);
+    $('finalSub').textContent = state.inflation ? "real · today's dollars" : 'nominal';
+
+    $('contribTotalOut').textContent = fmt(proj.invested);
+    $('contribSub').textContent = state.principal > 0
+      ? 'initial ' + fmt(state.principal) + ' + adds'
+      : (state.contrib > 0 ? 'contributions only' : 'no capital');
+
+    const interestNominal = proj.finalNominal - proj.invested;
+    const interestDisplay = state.inflation
+      ? proj.finalDisplay - (proj.invested / Math.pow(1 + state.inflRate / 100, Math.max(state.years, 1)))
+      : interestNominal;
+    $('interestOut').textContent = fmt(interestDisplay);
+    const mult = proj.invested > 0 ? proj.finalNominal / proj.invested : 0;
+    $('interestSub').textContent = '× ' + mult.toFixed(2) + ' on capital';
+
+    let cagr = 0;
+    if (proj.invested > 0 && state.years > 0 && proj.finalNominal > 0) {
+      cagr = (Math.pow(proj.finalNominal / proj.invested, 1 / state.years) - 1) * 100;
+    }
+    $('cagrOut').textContent = fmtPct(cagr, 2);
+    $('cagrSub').textContent = state.inflation ? 'nominal · gross of inflation' : 'annualized';
+
+    const dblBase = state.principal > 0 ? state.principal : (proj.nominalTotal[1] || 0);
+    const dbl = findDouble(proj.nominalTotal, dblBase);
+    $('doubleOut').textContent = dbl ? 'Year ' + dbl : '—';
+    $('rule72Out').textContent = state.rate > 0 ? (72 / state.rate).toFixed(1) + ' yrs' : '—';
+    $('yocOut').textContent = proj.invested > 0
+      ? fmtPct((proj.finalNominal - proj.invested) / proj.invested * 100, 1)
+      : '—';
+
+    chart.data.labels = proj.labels;
+    chart.data.datasets[0].data = proj.capital;
+    chart.data.datasets[1].data = proj.total;
+    chart.update('none');
+  }
+
+  function updateCurrencyPrefixes() {
+    const sym = state.currency === 'USD' ? '$' : 'C$';
+    $('principalPrefix').textContent = sym;
+    $('contribPrefix').textContent = sym;
+    $('targetPrefix').textContent = sym;
+    const extraPad = state.currency === 'CAD' ? '36px' : '30px';
+    $('principalNum').style.paddingLeft = extraPad;
+    $('contribNum').style.paddingLeft = extraPad;
+    $('targetNum').style.paddingLeft = extraPad;
+  }
+
+  // ── Mode switching ────────────────────────────────────
+  function applyMode() {
+    const isSolve = state.mode === 'solve';
+    $('solveSection').style.display = isSolve ? 'block' : 'none';
+    $('targetField').style.display = isSolve ? 'block' : 'none';
+    $('panelTitle').textContent = isSolve ? 'Goal seek' : 'Parameters';
+    $('chartTitle').textContent = isSolve ? 'Trajectory to target' : 'Portfolio trajectory';
+
+    // Clear all "solving" indicators first
+    ['Principal', 'Contrib', 'Rate', 'Years'].forEach(k => {
+      $('field' + k).classList.remove('solved');
+      $(k.toLowerCase() + 'Num').disabled = false;
+      $(k.toLowerCase()).disabled = false;
+    });
+
+    if (isSolve) {
+      const key = state.solveFor;
+      const cap = key.charAt(0).toUpperCase() + key.slice(1);
+      $('field' + cap).classList.add('solved');
+      $(key + 'Num').disabled = true;
+      $(key).disabled = true;
+    }
+
+    // Highlight the final-value metric in solve mode as the "target"
+    $('metricFinal').classList.toggle('highlight', isSolve);
+    $('metricCagr').classList.toggle('highlight', isSolve && state.solveFor !== 'rate');
+  }
+
+  // ── Theme switching ───────────────────────────────────
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    $('themeLabel').textContent = state.theme === 'dark' ? 'Light' : 'Dark';
+    // Swap icon: sun when in dark mode (click to go light), moon when in light mode
+    const icon = $('themeIcon');
+    if (state.theme === 'dark') {
+      icon.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+    } else {
+      icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+    }
+    applyChartTheme();
+  }
+
+  // ── Bidirectional slider ⇄ text input ─────────────────
+  function bindPair(rangeId, numId, stateKey, opts) {
+    opts = opts || {};
+    const range = $(rangeId);
+    const num = $(numId);
+    const decimals = opts.decimals || 0;
+    const min = parseFloat(range.min);
+    const max = parseFloat(range.max);
+    const isInt = opts.int || false;
+
+    const clamp = (v) => {
+      if (isNaN(v)) v = 0;
+      if (v < min) v = min;
+      return isInt ? Math.round(v) : v;
+    };
+
+    range.addEventListener('input', () => {
+      if (range.disabled) return;
+      const v = clamp(parseFloat(range.value));
+      state[stateKey] = v;
+      num.value = fmtInput(v, decimals);
+      render();
+    });
+
+    num.addEventListener('input', () => {
+      if (num.disabled) return;
+      const v = clamp(parseNum(num.value));
+      state[stateKey] = v;
+      range.value = v <= max ? v : max;
+      render();
+    });
+
+    num.addEventListener('blur', () => {
+      if (!num.disabled) num.value = fmtInput(state[stateKey], decimals);
+    });
+
+    num.addEventListener('focus', () => {
+      if (!num.disabled) num.select();
+    });
+
+    num.addEventListener('keydown', (e) => {
+      if (num.disabled) return;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const step = e.shiftKey
+          ? parseFloat(range.step) * 10
+          : parseFloat(range.step);
+        const delta = e.key === 'ArrowUp' ? step : -step;
+        const v = clamp(state[stateKey] + delta);
+        state[stateKey] = v;
+        num.value = fmtInput(v, decimals);
+        if (v <= max) range.value = v;
+        render();
+      } else if (e.key === 'Enter') {
+        num.blur();
+      }
+    });
+  }
+
+  function wire() {
+    bindPair('principal', 'principalNum', 'principal', { int: true });
+    bindPair('contrib', 'contribNum', 'contrib', { int: true });
+    bindPair('rate', 'rateNum', 'rate', { decimals: 2 });
+    bindPair('years', 'yearsNum', 'years', { decimals: 1 });
+    bindPair('infl', 'inflNum', 'inflRate', { decimals: 2 });
+    bindPair('target', 'targetNum', 'target', { int: true });
+
+    // Compounding buttons
+    document.querySelectorAll('#compGroup button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#compGroup button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.compounding = parseInt(btn.dataset.comp);
+        render();
+      });
+    });
+
+    // Currency
+    document.querySelectorAll('.ccy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ccy-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.currency = btn.dataset.ccy;
+        updateCurrencyPrefixes();
+        render();
+      });
+    });
+
+    // Mode tabs
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mode = btn.dataset.mode;
+        applyMode();
+        render();
+      });
+    });
+
+    // Solve-for selector
+    document.querySelectorAll('#solveGroup button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#solveGroup button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.solveFor = btn.dataset.solve;
+        applyMode();
+        render();
+      });
+    });
+
+    // Inflation toggle
+    const toggleInflation = () => {
+      state.inflation = !state.inflation;
+      $('inflSwitch').classList.toggle('on', state.inflation);
+      $('inflationToggle').setAttribute('aria-pressed', state.inflation);
+      $('inflationRow').style.display = state.inflation ? 'block' : 'none';
+      render();
+    };
+    $('inflationToggle').addEventListener('click', toggleInflation);
+    $('inflationToggle').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleInflation();
+      }
+    });
+
+    // Theme toggle
+    $('themeBtn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('compound-theme', state.theme);
+      applyTheme();
+    });
+  }
+
+  function boot() {
+    const d = new Date();
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    $('buildDate').textContent = months[d.getMonth()] + ' ' + d.getFullYear();
+
+    // Restore theme preference
+    try {
+      const saved = localStorage.getItem('compound-theme');
+      if (saved === 'light' || saved === 'dark') state.theme = saved;
+    } catch (e) {}
+
+    applyTheme();
+    initChart();
+    updateCurrencyPrefixes();
+    wire();
+    applyMode();
+    render();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
